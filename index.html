@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video Calendar</title>
+<meta name="description" content="A content calendar for planning tutorial videos: keyword, title, status and notes for each publish date.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗓️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef2f5; --surface:#fff; --ink:#15233b; --muted:#5d6b82; --line:#d5dde6;
+  --idea:#7b8799; --script:#c98a00; --rec:#2f6fde; --pub:#1b9a68; --today:#e8452c;
+  box-sizing:border-box;
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1100px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-bottom:16px}
+h1{font-size:2rem;font-weight:800;margin:0;letter-spacing:-.02em;min-width:9ch}
+.nav{display:flex;gap:6px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.danger{color:#b3261e}
+:focus-visible{outline:3px solid var(--rec);outline-offset:2px}
+.stats{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 14px;color:var(--muted)}
+.stats span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.dow{padding:8px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);background:#f7f9fb}
+.cell{min-height:112px;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px;cursor:pointer;position:relative}
+.cell:nth-child(7n){border-right:0}
+.cell.out{background:#f7f9fb;color:#9aa6b8}
+.cell:hover{background:#f3f7ff}
+.num{font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.cell.today .num span{background:var(--today);color:#fff;border-radius:99px;padding:0 7px}
+.add{opacity:0;border:0;background:none;cursor:pointer;font-size:1.1rem;line-height:1;padding:0 4px;color:var(--muted)}
+.cell:hover .add,.add:focus-visible{opacity:1}
+.chip{display:block;width:100%;text-align:left;border:0;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 12%,#fff);border-radius:4px;padding:3px 6px;font-size:.82rem;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip:hover{background:color-mix(in srgb,var(--c) 22%,#fff)}
+dialog{border:0;border-radius:14px;padding:0;width:min(460px,94vw);box-shadow:0 20px 60px rgba(21,35,59,.3)}
+dialog::backdrop{background:rgba(21,35,59,.45)}
+form{padding:20px;display:grid;gap:12px}
+form h2{margin:0;font-size:1.25rem}
+label{display:grid;gap:4px;font-weight:600;font-size:.9rem}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;font-weight:400;width:100%}
+textarea{min-height:84px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+.actions .spacer{margin-right:auto}
+.foot{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--muted);font-size:.88rem}
+@media (max-width:640px){
+  body{padding:10px}
+  .cell{min-height:70px;padding:4px}
+  .chip{height:7px;padding:0;font-size:0;border-radius:3px}
+  .add{opacity:1}
+  .dow{padding:6px 2px;text-align:center;font-size:.8rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="title" aria-live="polite"></h1>
+    <div class="nav">
+      <button class="btn" id="prev" aria-label="Previous month">‹</button>
+      <button class="btn" id="todayBtn">Today</button>
+      <button class="btn" id="next" aria-label="Next month">›</button>
+      <button class="btn primary" id="newBtn">New video</button>
+    </div>
+  </header>
+  <p class="stats" id="stats"></p>
+  <div class="grid" id="grid"></div>
+  <div class="foot">
+    <span>Saved in this browser.</span>
+    <button class="btn" id="exportBtn">Export backup</button>
+    <button class="btn" id="importBtn">Import backup</button>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 id="dlgTitle">New video</h2>
+    <label>Title<input id="fTitle" required maxlength="120" placeholder="Windows Update Error 0x80070005 - Fix in 2 Minutes"></label>
+    <label>Target keyword<input id="fKw" maxlength="120" placeholder="windows update error 0x80070005"></label>
+    <div class="row">
+      <label>Publish date<input id="fDate" type="date" required></label>
+      <label>Status
+        <select id="fStatus">
+          <option value="idea">Idea</option>
+          <option value="script">Scripting</option>
+          <option value="rec">Recorded</option>
+          <option value="pub">Published</option>
+        </select>
+      </label>
+    </div>
+    <label>Notes<textarea id="fNotes" placeholder="Top competitor gaps, fixes to test, links…"></textarea></label>
+    <div class="actions">
+      <button type="button" class="btn danger spacer" id="delBtn">Delete</button>
+      <button type="button" class="btn" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function(){
+  var KEY="video-calendar-v1";
+  var STATUS={idea:["Idea","var(--idea)"],script:["Scripting","var(--script)"],rec:["Recorded","var(--rec)"],pub:["Published","var(--pub)"]};
+  var data={}, view=new Date(); view.setDate(1);
+  var editing=null; // {id,date}
+
+  function load(){try{var r=localStorage.getItem(KEY);if(r)data=JSON.parse(r)||{};}catch(e){data={};}}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
+  function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+  function uid(){return Math.random().toString(36).slice(2,10);}
+  function $(id){return document.getElementById(id);}
+
+  function render(){
+    var y=view.getFullYear(), m=view.getMonth();
+    $("title").textContent=view.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+    var grid=$("grid"); grid.innerHTML="";
+    var days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+    days.forEach(function(d){var e=document.createElement("div");e.className="dow";e.textContent=d;grid.appendChild(e);});
+    var first=new Date(y,m,1), offset=(first.getDay()+6)%7;
+    var start=new Date(y,m,1-offset), total=Math.ceil((offset+new Date(y,m+1,0).getDate())/7)*7;
+    var todayIso=iso(new Date()), counts={idea:0,script:0,rec:0,pub:0};
+    for(var i=0;i<total;i++){
+      var d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i), key=iso(d);
+      var cell=document.createElement("div");
+      cell.className="cell"+(d.getMonth()!==m?" out":"")+(key===todayIso?" today":"");
+      var num=document.createElement("div");num.className="num";
+      var sp=document.createElement("span");sp.textContent=d.getDate();num.appendChild(sp);
+      var add=document.createElement("button");add.className="add";add.type="button";add.textContent="+";add.setAttribute("aria-label","Add video on "+key);
+      num.appendChild(add);cell.appendChild(num);
+      (function(key){
+        cell.addEventListener("click",function(){openDlg(null,key);});
+        add.addEventListener("click",function(e){e.stopPropagation();openDlg(null,key);});
+      })(key);
+      (data[key]||[]).forEach(function(v){
+        var c=document.createElement("button");c.type="button";c.className="chip";
+        c.style.setProperty("--c",STATUS[v.status][1]);
+        c.textContent=v.title;c.title=v.title+" — "+STATUS[v.status][0];
+        c.addEventListener("click",function(e){e.stopPropagation();openDlg(v,key);});
+        cell.appendChild(c);
+        if(d.getMonth()===m)counts[v.status]++;
+      });
+      grid.appendChild(cell);
+    }
+    $("stats").innerHTML=Object.keys(STATUS).map(function(k){
+      return '<span><i class="dot" style="background:'+STATUS[k][1]+'"></i>'+STATUS[k][0]+": "+counts[k]+"</span>";
+    }).join("");
+  }
+
+  function openDlg(v,date){
+    editing=v?{id:v.id,date:date}:null;
+    $("dlgTitle").textContent=v?"Edit video":"New video";
+    $("fTitle").value=v?v.title:"";
+    $("fKw").value=v?v.keyword||"":"";
+    $("fDate").value=date;
+    $("fStatus").value=v?v.status:"idea";
+    $("fNotes").value=v?v.notes||"":"";
+    $("delBtn").style.visibility=v?"visible":"hidden";
+    $("dlg").showModal();
+    $("fTitle").focus();
+  }
+
+  function remove(date,id){
+    data[date]=(data[date]||[]).filter(function(x){return x.id!==id;});
+    if(!data[date].length)delete data[date];
+  }
+
+  $("form").addEventListener("submit",function(e){
+    e.preventDefault();
+    var entry={id:editing?editing.id:uid(),title:$("fTitle").value.trim(),keyword:$("fKw").value.trim(),status:$("fStatus").value,notes:$("fNotes").value.trim()};
+    if(!entry.title)return;
+    if(editing)remove(editing.date,editing.id);
+    var d=$("fDate").value;
+    (data[d]=data[d]||[]).push(entry);
+    save();$("dlg").close();render();
+  });
+  $("delBtn").addEventListener("click",function(){
+    if(editing){remove(editing.date,editing.id);save();}
+    $("dlg").close();render();
+  });
+  $("cancelBtn").addEventListener("click",function(){$("dlg").close();});
+  $("prev").addEventListener("click",function(){view.setMonth(view.getMonth()-1);render();});
+  $("next").addEventListener("click",function(){view.setMonth(view.getMonth()+1);render();});
+  $("todayBtn").addEventListener("click",function(){view=new Date();view.setDate(1);render();});
+  $("newBtn").addEventListener("click",function(){openDlg(null,iso(new Date()));});
+
+  $("exportBtn").addEventListener("click",function(){
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+    a.download="video-calendar-"+iso(new Date())+".json";a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+  });
+  $("importBtn").addEventListener("click",function(){$("importFile").click();});
+  $("importFile").addEventListener("change",function(e){
+    var f=e.target.files[0];if(!f)return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{var j=JSON.parse(r.result);if(typeof j!=="object"||Array.isArray(j))throw 0;data=j;save();render();}
+      catch(err){alert("That file isn't a valid calendar backup.");}
+    };
+    r.readAsText(f);e.target.value="";
+  });
+
+  load();render();
+})();
+</script>
+</body>
+</html>
